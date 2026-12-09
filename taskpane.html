@@ -168,7 +168,9 @@ Pour chaque faute, dans l'ordre d'apparition :
 - astuce : un test concret ou un moyen mnémotechnique pour ne plus se tromper (ex. remplacer par « vendu »/« vendre », remplacer « a » par « avait »).
 Si la même règle revient plusieurs fois, garde une entrée par occurrence mais raccourcis l'explication des suivantes.
 
-Vouvoie l'utilisateur. Ton chaleureux et direct, jamais condescendant.`;
+Vouvoie l'utilisateur. Ton chaleureux et direct, jamais condescendant.
+
+Tu réponds toujours en appelant une seule fois l'outil rapport_corrections, sans aucun texte en dehors de l'outil.`;
 
   const TOOL_ANALYSE = {
     name: "rapport_corrections",
@@ -189,17 +191,19 @@ Vouvoie l'utilisateur. Ton chaleureux et direct, jamais condescendant.`;
               explication: { type: "string" },
               astuce: { type: "string" }
             },
-            required: ["fautif", "correction", "categorie", "regle", "indice", "explication", "astuce"]
+            required: ["fautif", "correction", "categorie", "regle", "indice", "explication", "astuce"],
+            additionalProperties: false
           }
         },
         bilan: { type: "string", description: "Une ou deux phrases : niveau global du mail et encouragement concret." },
         point_a_retenir: { type: "string", description: "La règle la plus utile à retenir aujourd'hui, en une phrase mémorable. Vide si aucune faute." }
       },
-      required: ["fautes", "bilan", "point_a_retenir"]
+      required: ["fautes", "bilan", "point_a_retenir"],
+      additionalProperties: false
     }
   };
 
-  const SYSTEM_QUIZ = `Tu es un professeur de français. Tu crées de courts exercices pour un professionnel qui rédige beaucoup d'e-mails (recrutement, ressources humaines, relation client). Les phrases sont réalistes, dans un contexte professionnel. Chaque phrase contient exactement un trou noté ___. Deux à quatre choix, un seul correct. L'explication tient en une ou deux phrases et rappelle l'astuce. Vouvoie l'utilisateur.`;
+  const SYSTEM_QUIZ = `Tu es un professeur de français. Tu crées de courts exercices pour un professionnel qui rédige beaucoup d'e-mails (recrutement, ressources humaines, relation client). Les phrases sont réalistes, dans un contexte professionnel. Chaque phrase contient exactement un trou noté ___. Deux à quatre choix, un seul correct. L'explication tient en une ou deux phrases et rappelle l'astuce. Vouvoie l'utilisateur. Tu réponds toujours en appelant une seule fois l'outil exercices, sans texte en dehors.`;
 
   const TOOL_QUIZ = {
     name: "exercices",
@@ -218,11 +222,13 @@ Vouvoie l'utilisateur. Ton chaleureux et direct, jamais condescendant.`;
               bonne_reponse: { type: "integer", description: "Index (à partir de 0) du bon choix" },
               explication: { type: "string" }
             },
-            required: ["regle", "phrase", "choix", "bonne_reponse", "explication"]
+            required: ["regle", "phrase", "choix", "bonne_reponse", "explication"],
+            additionalProperties: false
           }
         }
       },
-      required: ["exercices"]
+      required: ["exercices"],
+      additionalProperties: false
     }
   };
 
@@ -472,10 +478,10 @@ Vouvoie l'utilisateur. Ton chaleureux et direct, jamais condescendant.`;
         },
         body: JSON.stringify({
           model: getModel(),
-          max_tokens: maxTokens || 8000,
+          max_tokens: maxTokens || 16000,
           system,
-          tools: [tool],
-          tool_choice: { type: "tool", name: tool.name },
+          tools: [Object.assign({ strict: true }, tool)],
+          tool_choice: { type: "auto" },
           messages: [{ role: "user", content: userContent }]
         })
       });
@@ -628,7 +634,7 @@ Vouvoie l'utilisateur. Ton chaleureux et direct, jamais condescendant.`;
 
       status(`<span class="spinner"></span>Analyse en cours… comptez 10 à 30 secondes.`);
       const { input, truncated } = await callClaude(SYSTEM_ANALYSE, TOOL_ANALYSE,
-        "Voici le mail à analyser, entre les balises <mail> :\n<mail>\n" + text + "\n</mail>", 8000);
+        "Voici le mail à analyser, entre les balises <mail> :\n<mail>\n" + text + "\n</mail>\n\nRéponds uniquement en appelant l'outil rapport_corrections.", 16000);
 
       const stats = loadStats();
       const countedHere = (regle) => [...state.counted].filter((s) => s.startsWith(regle + "|")).length;
@@ -664,7 +670,7 @@ Vouvoie l'utilisateur. Ton chaleureux et direct, jamais condescendant.`;
     try {
       const list = top.map(([name, r]) => `- ${name} (exemple de faute réelle : ${r.ex})`).join("\n");
       const { input } = await callClaude(SYSTEM_QUIZ, TOOL_QUIZ,
-        "Crée 5 exercices à trou qui ciblent ces règles, en commençant par la plus fréquente :\n" + list, 3000);
+        "Crée 5 exercices à trou qui ciblent ces règles, en commençant par la plus fréquente :\n" + list + "\n\nRéponds uniquement en appelant l'outil exercices.", 8000);
       const items = (input.exercices || []).filter((x) => x && x.phrase && Array.isArray(x.choix) && x.choix.length > 1);
       if (!items.length) throw new UserError("Aucun exercice reçu, réessayez.");
       let score = 0, answered = 0;
