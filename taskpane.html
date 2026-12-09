@@ -1,0 +1,786 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Correcteur pédagogique</title>
+<script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
+<style>
+  :root {
+    --ink: #1f2328; --muted: #5b6470; --line: #e3e6ea; --soft: #f5f6f8;
+    --accent: #0f6466; --accent-soft: #e6f1f1;
+    --err: #b42318; --err-bg: #fdecea; --ok: #1b7a3a; --ok-bg: #e7f5ec; --warn-bg: #fff6dc;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Segoe UI", system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif;
+         font-size: 14px; line-height: 1.45; color: var(--ink); background: #fff; }
+  header { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px;
+           border-bottom: 1px solid var(--line); position: sticky; top: 0; background: #fff; z-index: 2; }
+  header h1 { font-size: 15px; margin: 0; font-weight: 600; }
+  header h1 span { color: var(--accent); }
+  main { padding: 14px; }
+  .hidden { display: none !important; }
+  .iconbtn { background: none; border: 0; cursor: pointer; font-size: 17px; padding: 4px 7px; border-radius: 6px; color: var(--muted); }
+  .iconbtn:hover { background: var(--soft); }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; border-radius: 8px;
+         border: 1px solid var(--line); background: #fff; color: var(--ink); padding: 7px 12px; font: inherit; cursor: pointer; }
+  .btn:hover { background: var(--soft); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; width: 100%; padding: 10px 12px; }
+  .btn.primary:hover { filter: brightness(1.08); }
+  .btn.small { padding: 4px 10px; font-size: 13px; }
+  .btn:disabled { opacity: .5; cursor: default; }
+  .link { background: none; border: 0; padding: 0; color: var(--accent); cursor: pointer; font: inherit; text-decoration: underline; }
+  label.field { display: block; font-weight: 600; margin: 12px 0 4px; font-size: 13px; }
+  input[type=password], input[type=text], select { width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; font: inherit; }
+  .note { color: var(--muted); font-size: 12.5px; margin: 8px 0; }
+  .toggle { display: flex; align-items: flex-start; gap: 8px; margin: 12px 0 4px; cursor: pointer; font-size: 13px; color: var(--muted); }
+  .toggle input { margin-top: 3px; accent-color: var(--accent); }
+  .status { margin: 12px 0; padding: 10px 12px; border-radius: 8px; background: var(--soft); font-size: 13px; }
+  .status.error { background: var(--err-bg); color: var(--err); }
+  .spinner { display: inline-block; width: 13px; height: 13px; border: 2px solid #c9d3d3; border-top-color: var(--accent);
+             border-radius: 50%; animation: spin .8s linear infinite; vertical-align: -2px; margin-right: 6px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .summary { margin: 14px 0 10px; padding: 12px; border-radius: 10px; background: var(--accent-soft); }
+  .summary .big { font-size: 16px; font-weight: 600; margin-bottom: 4px; }
+  .summary .cats { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 5px; }
+  .summary.clean { background: var(--ok-bg); }
+
+  .card { border: 1px solid var(--line); border-radius: 10px; padding: 11px 12px; margin: 10px 0; background: #fff; }
+  .card.done { border-color: #b7dfc4; background: #fbfefc; }
+  .card-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 6px; }
+  .chip { display: inline-block; font-size: 11.5px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: #eef0f3; color: #3d4652; }
+  .rule { font-size: 12.5px; color: var(--muted); }
+  .seen { font-size: 11.5px; color: #8a5a00; background: var(--warn-bg); padding: 1px 7px; border-radius: 999px; }
+  .context { background: var(--soft); border-radius: 8px; padding: 7px 9px; margin: 6px 0; font-size: 13.5px; }
+  mark.err { background: var(--err-bg); color: var(--err); text-decoration: underline wavy var(--err); text-underline-offset: 3px; padding: 0 1px; border-radius: 3px; }
+  .hint { font-size: 13px; margin: 6px 0; }
+  .fix { margin: 8px 0 6px; font-size: 14px; }
+  .fix s { color: var(--err); }
+  .fix b { color: var(--ok); }
+  .expl { margin: 4px 0; }
+  .tip { margin: 6px 0 2px; padding: 7px 9px; border-left: 3px solid var(--accent); background: #fafbfb; font-size: 13px; }
+  .card-actions { display: flex; align-items: center; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+  .done-label { color: var(--ok); font-size: 13px; font-weight: 600; }
+  .manual-label { color: #8a5a00; font-size: 12.5px; }
+
+  .remember { margin: 14px 0; padding: 12px; border-radius: 10px; border: 1px dashed var(--accent); }
+  .remember h3 { margin: 0 0 4px; font-size: 13px; color: var(--accent); text-transform: uppercase; letter-spacing: .03em; }
+  .bulk { display: flex; gap: 8px; margin: 12px 0; }
+  .bulk .btn { flex: 1; }
+
+  details.panel { margin-top: 18px; border-top: 1px solid var(--line); padding-top: 10px; }
+  details.panel summary { cursor: pointer; font-weight: 600; font-size: 14px; }
+  .stat-row { display: flex; justify-content: space-between; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--soft); font-size: 13px; }
+  .stat-row .n { font-weight: 600; color: var(--accent); white-space: nowrap; }
+  .stat-row .ex { display: block; color: var(--muted); font-size: 12px; }
+
+  .quiz-item { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin: 10px 0; }
+  .quiz-item .phrase { margin-bottom: 8px; }
+  .blank { display: inline-block; min-width: 46px; border-bottom: 2px solid var(--accent); text-align: center; font-weight: 600; }
+  .choices { display: flex; flex-wrap: wrap; gap: 6px; }
+  .choice.right { background: var(--ok-bg); border-color: var(--ok); color: var(--ok); font-weight: 600; }
+  .choice.wrong { background: var(--err-bg); border-color: var(--err); color: var(--err); }
+  .quiz-expl { margin-top: 8px; font-size: 13px; }
+  .score { font-weight: 600; margin: 8px 0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Correcteur <span>pédagogique</span></h1>
+  <button class="iconbtn" id="btnSettings" title="Réglages">⚙︎</button>
+</header>
+
+<main>
+  <!-- Réglages -->
+  <section id="settings" class="hidden">
+    <p style="margin-top:0">Pour fonctionner, le correcteur utilise Claude via votre propre clé API Anthropic.</p>
+    <label class="field" for="apiKey">Clé API Anthropic</label>
+    <input type="password" id="apiKey" placeholder="sk-ant-…" autocomplete="off">
+    <p class="note">Vous la créez sur <b>console.anthropic.com</b>, rubrique « API Keys ». Elle est enregistrée dans les paramètres de votre boîte Outlook, uniquement pour ce complément.</p>
+    <label class="field" for="model">Modèle</label>
+    <select id="model">
+      <option value="claude-sonnet-5-5">Sonnet 5.5 (recommandé)</option>
+      <option value="claude-haiku-5-5">Haiku 5.5 (plus rapide, moins cher)</option>
+      <option value="claude-opus-5-5">Opus 5.5 (le plus fin, plus cher)</option>
+      <option value="__custom">Autre identifiant…</option>
+    </select>
+    <input type="text" id="customModel" class="hidden" placeholder="ex. claude-sonnet-5-5" style="margin-top:6px">
+    <p class="note">Le texte du mail analysé (sans l'historique cité) est envoyé à l'API d'Anthropic. Si vos mails contiennent des données de candidats, vérifiez que c'est conforme à votre politique interne.</p>
+    <div class="card-actions">
+      <button class="btn primary" id="btnSaveSettings" style="width:auto">Enregistrer</button>
+      <button class="btn" id="btnCancelSettings">Annuler</button>
+    </div>
+  </section>
+
+  <!-- Écran principal -->
+  <section id="home">
+    <button class="btn primary" id="btnAnalyze" disabled>Analyser mon mail</button>
+    <label class="toggle"><input type="checkbox" id="trainingMode">
+      <span><b>Mode entraînement</b> : je cherche d'abord moi-même, la correction s'affiche à la demande.</span></label>
+    <div id="status" class="status hidden"></div>
+
+    <div id="results"></div>
+
+    <details class="panel" id="statsPanel">
+      <summary>Mes fautes fréquentes</summary>
+      <div id="statsBody"></div>
+      <div class="card-actions">
+        <button class="btn small" id="btnQuiz">M'entraîner sur ces règles</button>
+        <button class="link" id="btnResetStats" style="font-size:12.5px">Réinitialiser</button>
+      </div>
+      <div id="quiz"></div>
+    </details>
+  </section>
+</main>
+
+<script>
+(function () {
+  "use strict";
+
+  // ---------- Constantes ----------
+  const API_URL = "https://api.anthropic.com/v1/messages";
+  const DEFAULT_MODEL = "claude-sonnet-5-5";
+  const MAX_CHARS = 15000;
+  const K = { key: "cp_apiKey", model: "cp_model", stats: "cp_stats", training: "cp_training" };
+  const CATEGORIES = ["Orthographe d'usage", "Accord", "Participe passé", "Conjugaison", "Homophone",
+                      "Syntaxe", "Ponctuation", "Majuscule", "Typographie"];
+  const CAT_COLORS = {
+    "Orthographe d'usage": ["#efe8f7", "#5b3a8c"], "Accord": ["#e6effb", "#1d4f91"],
+    "Participe passé": ["#e3f3f4", "#0b6b73"], "Conjugaison": ["#e8f4ea", "#25693a"],
+    "Homophone": ["#fdf0e1", "#a24b00"], "Syntaxe": ["#f2ece8", "#5d4037"],
+    "Ponctuation": ["#ebeff2", "#3c4b55"], "Majuscule": ["#fbe9f1", "#982056"], "Typographie": ["#eeeeee", "#555555"]
+  };
+
+  const SYSTEM_ANALYSE = `Tu es un professeur de français bienveillant et rigoureux. Tu aides un professionnel à progresser à l'écrit en analysant un e-mail qu'il est en train de rédiger.
+
+À relever : les vraies fautes d'orthographe d'usage, d'accord (genre, nombre), de participe passé, de conjugaison (y compris futur/conditionnel, subjonctif, impératif), d'homophones (a/à, ce/se, ces/ses, c'est/s'est, et/est, ou/où, quand/quant, la/là, -er/-é, peu/peut, leur/leurs…), de syntaxe, de ponctuation et de majuscules qu'un lecteur attentif jugerait fautives.
+
+À ignorer : les choix de style et de registre, les anglicismes et le jargon professionnel d'usage courant, les noms propres et noms de sociétés, les adresses e-mail, URL, numéros, la signature, tout historique de conversation cité, et les espaces typographiques (espace insécable, espace avant ; : ! ?). Ne signale jamais une faute dont tu n'es pas certain. Un mail sans faute renvoie une liste vide.
+
+Pour chaque faute, dans l'ordre d'apparition :
+- fautif : copie EXACTE, caractère pour caractère (accents, apostrophes, espaces, majuscules), d'un extrait du mail contenant la faute. Le plus court possible ; ajoute un ou deux mots voisins seulement si c'est nécessaire pour que l'extrait soit unique dans le mail.
+- correction : le texte qui remplace exactement « fautif » (même étendue, mêmes mots voisins, seule la faute change).
+- categorie : la catégorie la plus précise.
+- regle : nom court et stable de la règle, formulé toujours de la même façon d'une analyse à l'autre (ex. « Participe passé avec avoir », « Homophones a / à », « Infinitif ou participe passé (-er / -é) », « Accord sujet-verbe », « Futur ou conditionnel », « Subjonctif après que »).
+- indice : une piste pour trouver soi-même la correction, sans la donner.
+- explication : pourquoi c'est faux ICI, en t'appuyant sur la phrase de l'utilisateur (quel est le sujet, où est le COD, quel temps…). Une à trois phrases simples ; si tu emploies un terme de grammaire, explique-le en quelques mots.
+- astuce : un test concret ou un moyen mnémotechnique pour ne plus se tromper (ex. remplacer par « vendu »/« vendre », remplacer « a » par « avait »).
+Si la même règle revient plusieurs fois, garde une entrée par occurrence mais raccourcis l'explication des suivantes.
+
+Vouvoie l'utilisateur. Ton chaleureux et direct, jamais condescendant.`;
+
+  const TOOL_ANALYSE = {
+    name: "rapport_corrections",
+    description: "Renvoie l'analyse pédagogique des fautes du mail.",
+    input_schema: {
+      type: "object",
+      properties: {
+        fautes: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: {
+              fautif: { type: "string" },
+              correction: { type: "string" },
+              categorie: { type: "string", enum: CATEGORIES },
+              regle: { type: "string" },
+              indice: { type: "string" },
+              explication: { type: "string" },
+              astuce: { type: "string" }
+            },
+            required: ["fautif", "correction", "categorie", "regle", "indice", "explication", "astuce"]
+          }
+        },
+        bilan: { type: "string", description: "Une ou deux phrases : niveau global du mail et encouragement concret." },
+        point_a_retenir: { type: "string", description: "La règle la plus utile à retenir aujourd'hui, en une phrase mémorable. Vide si aucune faute." }
+      },
+      required: ["fautes", "bilan", "point_a_retenir"]
+    }
+  };
+
+  const SYSTEM_QUIZ = `Tu es un professeur de français. Tu crées de courts exercices pour un professionnel qui rédige beaucoup d'e-mails (recrutement, ressources humaines, relation client). Les phrases sont réalistes, dans un contexte professionnel. Chaque phrase contient exactement un trou noté ___. Deux à quatre choix, un seul correct. L'explication tient en une ou deux phrases et rappelle l'astuce. Vouvoie l'utilisateur.`;
+
+  const TOOL_QUIZ = {
+    name: "exercices",
+    description: "Renvoie des exercices à choix multiples.",
+    input_schema: {
+      type: "object",
+      properties: {
+        exercices: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: {
+              regle: { type: "string" },
+              phrase: { type: "string", description: "Phrase contenant exactement un trou ___" },
+              choix: { type: "array", items: { type: "string" } },
+              bonne_reponse: { type: "integer", description: "Index (à partir de 0) du bon choix" },
+              explication: { type: "string" }
+            },
+            required: ["regle", "phrase", "choix", "bonne_reponse", "explication"]
+          }
+        }
+      },
+      required: ["exercices"]
+    }
+  };
+
+  // ---------- État ----------
+  const state = { text: "", errors: [], bodyType: "html", original: null, counted: new Set(), busy: false };
+  const $ = (id) => document.getElementById(id);
+
+  // ---------- Stockage (paramètres itinérants Outlook, sinon stockage local) ----------
+  function roaming() {
+    try { return (window.Office && Office.context && Office.context.roamingSettings) || null; } catch (e) { return null; }
+  }
+  const store = {
+    get(k) {
+      const r = roaming();
+      if (r) { const v = r.get(k); return v === null ? undefined : v; }
+      try { const v = localStorage.getItem(k); return v == null ? undefined : JSON.parse(v); } catch (e) { return undefined; }
+    },
+    set(k, v) {
+      const r = roaming();
+      if (r) { r.set(k, v); return; }
+      try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {}
+    },
+    remove(k) {
+      const r = roaming();
+      if (r) { r.remove(k); return; }
+      try { localStorage.removeItem(k); } catch (e) {}
+    },
+    save() {
+      return new Promise((resolve) => {
+        const r = roaming();
+        if (!r) return resolve();
+        try { r.saveAsync(() => resolve()); } catch (e) { resolve(); }
+      });
+    }
+  };
+  const getKey = () => (store.get(K.key) || "").trim();
+  const getModel = () => store.get(K.model) || DEFAULT_MODEL;
+
+  // ---------- Utilitaires ----------
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  }
+  class UserError extends Error {}
+
+  // Normalisation caractère par caractère (même longueur) pour comparer texte du mail et extrait renvoyé.
+  function normChar(c) {
+    if (c === " " || c === " " || c === " " || c === "\t" || c === "\n" || c === "\r") return " ";
+    if (c === "’" || c === "ʼ" || c === "‘") return "'";
+    if (c === "“" || c === "”") return '"';
+    if (c === "–" || c === "—") return "-";
+    return c;
+  }
+  function normString(s) {
+    let out = "";
+    for (const ch of String(s)) {
+      let c = normChar(ch);
+      if (c === " " || /\s/.test(c)) {
+        if (out === "" || out.endsWith(" ")) continue;
+        c = " ";
+      }
+      out += c;
+    }
+    return out.trim();
+  }
+  // Construit un index « texte normalisé -> position dans les segments » (les espaces multiples sont fusionnés).
+  function buildIndex(segments) {
+    let norm = "";
+    const map = [];
+    segments.forEach((seg, si) => {
+      const d = seg.data;
+      for (let i = 0; i < d.length; i++) {
+        let c = normChar(d[i]);
+        if (c === " " || /\s/.test(c)) {
+          if (norm.length === 0 || norm.endsWith(" ")) continue;
+          c = " ";
+        }
+        norm += c;
+        map.push([si, i]);
+      }
+    });
+    return { norm, map };
+  }
+  function locate(segments, needle) {
+    const n = normString(needle);
+    if (!n) return null;
+    const { norm, map } = buildIndex(segments);
+    const idx = norm.indexOf(n);
+    if (idx < 0) return null;
+    const [s0, o0] = map[idx];
+    const [s1, o1] = map[idx + n.length - 1];
+    return { s0, o0, s1, o1: o1 + 1 };
+  }
+  // Remplace la première occurrence de « fautif » dans les segments, en conservant la mise en forme du premier segment.
+  function replaceInSegments(segments, fautif, correction) {
+    const r = locate(segments, fautif);
+    if (!r) return false;
+    if (r.s0 === r.s1) {
+      const d = segments[r.s0].data;
+      segments[r.s0].data = d.slice(0, r.o0) + correction + d.slice(r.o1);
+    } else {
+      const first = segments[r.s0].data;
+      segments[r.s0].data = first.slice(0, r.o0) + correction;
+      for (let i = r.s0 + 1; i < r.s1; i++) segments[i].data = "";
+      segments[r.s1].data = segments[r.s1].data.slice(r.o1);
+    }
+    return true;
+  }
+
+  // Coupe l'historique cité d'une réponse / d'un transfert (version texte).
+  function stripQuoted(text) {
+    const markers = [
+      /^[ \t]*De[ \t ]*:.*\n[ \t]*(Envoyé|Date)[ \t ]*:/im,
+      /^[ \t]*From[ \t ]*:.*\n[ \t]*(Sent|Date)[ \t ]*:/im,
+      /^[ \t]*-{2,}[ \t]*(Message d'origine|Original Message|Message transféré|Forwarded message)/im,
+      /^[ \t]*Le .{4,200}a écrit[ \t ]*:/im,
+      /^[ \t]*On .{4,200}wrote[ \t ]*:/im,
+      /^[ \t]*_{10,}[ \t]*$/m
+    ];
+    let cut = text.length;
+    for (const re of markers) {
+      const m = re.exec(text);
+      if (m && m.index < cut) cut = m.index;
+    }
+    return text.slice(0, cut);
+  }
+
+  // Extrait de contexte autour de la faute, pour l'affichage.
+  function contextHtml(fautif) {
+    const text = normString(state.text);
+    const n = normString(fautif);
+    const idx = n ? text.indexOf(n) : -1;
+    if (idx < 0) return `<mark class="err">${esc(fautif)}</mark>`;
+    let start = Math.max(0, idx - 80), end = Math.min(text.length, idx + n.length + 80);
+    let cleanStart = start === 0, cleanEnd = end === text.length;
+    const before = text.slice(start, idx);
+    const lastStop = Math.max(before.lastIndexOf(". "), before.lastIndexOf("! "), before.lastIndexOf("? "));
+    if (lastStop >= 0) { start += lastStop + 2; cleanStart = true; }
+    else if (!cleanStart) { const sp = before.indexOf(" "); if (sp >= 0) start += sp + 1; }
+    const after = text.slice(idx + n.length, end);
+    const nextStop = after.search(/[.!?](\s|$)/);
+    if (nextStop >= 0) { end = idx + n.length + nextStop + 1; cleanEnd = true; }
+    else if (!cleanEnd) { const sp = after.lastIndexOf(" "); if (sp >= 0) end = idx + n.length + sp; }
+    return (cleanStart ? "" : "… ") + esc(text.slice(start, idx)) +
+      `<mark class="err">${esc(text.slice(idx, idx + n.length))}</mark>` +
+      esc(text.slice(idx + n.length, end)) + (cleanEnd ? "" : " …");
+  }
+
+  // ---------- Accès au mail (Office.js) ----------
+  function item() { return Office.context.mailbox.item; }
+  function officeCall(fn) {
+    return new Promise((resolve, reject) => {
+      fn((r) => (r.status === Office.AsyncResultStatus.Succeeded ? resolve(r.value) : reject(r.error)));
+    });
+  }
+  const getBody = (type) => officeCall((cb) => item().body.getAsync(type, cb));
+  const getBodyType = () => officeCall((cb) => item().body.getTypeAsync(cb));
+  const setBody = (content, type) => officeCall((cb) => item().body.setAsync(content, { coercionType: type }, cb));
+
+  // Segments de texte modifiables dans le HTML (on s'arrête avant l'historique cité).
+  const QUOTE_SELECTORS = [
+    "#appendonsend", "#divRplyFwdMsg", "[id^='divRplyFwdMsg']", "#mail-editor-reference-message-container",
+    "div.gmail_quote", "blockquote[type='cite']", ".OutlookMessageHeader",
+    "div[style*='border-top:solid #E1E1E1']", "div[style*='border-top: solid #E1E1E1']",
+    "div[style*='border-top:solid #B5C4DF']", "div[style*='border-top: solid rgb(225, 225, 225)']"
+  ];
+  function htmlSegments(doc) {
+    let stop = null;
+    for (const sel of QUOTE_SELECTORS) {
+      let el = null;
+      try { el = doc.querySelector(sel); } catch (e) {}
+      if (el && (!stop || (el.compareDocumentPosition(stop) & Node.DOCUMENT_POSITION_FOLLOWING))) stop = el;
+    }
+    const segs = [];
+    const root = doc.body || doc.documentElement;
+    const walker = doc.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    let node;
+    while ((node = walker.nextNode())) {
+      if (stop && !(stop.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_PRECEDING)) break;
+      const p = node.parentNode && node.parentNode.nodeName;
+      if (p === "STYLE" || p === "SCRIPT" || p === "TITLE") continue;
+      segs.push(node);
+    }
+    return segs;
+  }
+  function serialize(doc, rawHtml) {
+    const m = /^\s*<!DOCTYPE[^>]*>/i.exec(rawHtml);
+    return (m ? m[0] + "\n" : "") + doc.documentElement.outerHTML;
+  }
+
+  async function applyCorrections(indexes) {
+    const todo = indexes.filter((i) => !state.errors[i].applied);
+    if (!todo.length) return;
+    let type = "html";
+    try { type = await getBodyType(); } catch (e) {}
+    const isText = String(type).toLowerCase() === "text";
+    const coercion = isText ? Office.CoercionType.Text : Office.CoercionType.Html;
+    const raw = await getBody(coercion);
+    if (state.original === null) state.original = { content: raw, coercion };
+
+    let changed = false;
+    if (isText) {
+      const segs = [{ data: raw.replace(/\r\n?/g, "\n") }];
+      for (const i of todo) {
+        const e = state.errors[i];
+        e.applied = replaceInSegments(segs, e.fautif, e.correction);
+        e.manual = !e.applied;
+        changed = changed || e.applied;
+      }
+      if (changed) await setBody(segs[0].data, coercion);
+    } else {
+      const doc = new DOMParser().parseFromString(raw, "text/html");
+      for (const i of todo) {
+        const e = state.errors[i];
+        e.applied = replaceInSegments(htmlSegments(doc), e.fautif, e.correction);
+        e.manual = !e.applied;
+        changed = changed || e.applied;
+      }
+      if (changed) await setBody(serialize(doc, raw), coercion);
+    }
+    renderResults();
+  }
+
+  async function undoCorrections() {
+    if (!state.original) return;
+    await setBody(state.original.content, state.original.coercion);
+    state.original = null;
+    state.errors.forEach((e) => { e.applied = false; e.manual = false; });
+    renderResults();
+  }
+
+  // ---------- Appel à Claude ----------
+  async function callClaude(system, tool, userContent, maxTokens) {
+    const key = getKey();
+    if (!key) throw new UserError("Ajoutez d'abord votre clé API dans les réglages (⚙︎).");
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 120000);
+    let resp;
+    try {
+      resp = await fetch(API_URL, {
+        method: "POST",
+        signal: ctrl.signal,
+        headers: {
+          "content-type": "application/json",
+          "x-api-key": key,
+          "anthropic-version": "2023-06-01",
+          "anthropic-dangerous-direct-browser-access": "true"
+        },
+        body: JSON.stringify({
+          model: getModel(),
+          max_tokens: maxTokens || 8000,
+          system,
+          tools: [tool],
+          tool_choice: { type: "tool", name: tool.name },
+          messages: [{ role: "user", content: userContent }]
+        })
+      });
+    } catch (e) {
+      clearTimeout(timer);
+      if (e && e.name === "AbortError") throw new UserError("L'analyse a pris trop de temps. Réessayez, ou choisissez un modèle plus rapide dans les réglages.");
+      throw new UserError("Impossible de joindre api.anthropic.com. Vérifiez votre connexion ; un pare-feu d'entreprise peut aussi bloquer l'accès.");
+    }
+    clearTimeout(timer);
+    let data = null;
+    try { data = await resp.json(); } catch (e) {}
+    if (!resp.ok) {
+      const msg = (data && data.error && data.error.message) || "";
+      if (resp.status === 401) throw new UserError("Clé API refusée. Vérifiez-la dans les réglages (⚙︎).");
+      if (resp.status === 400 && /credit|balance|billing/i.test(msg)) throw new UserError("Crédit API épuisé : rechargez votre compte sur console.anthropic.com (rubrique Billing).");
+      if (resp.status === 404 || /model/i.test(msg)) throw new UserError("Ce modèle n'est pas disponible avec votre clé. Choisissez-en un autre dans les réglages. (" + msg + ")");
+      if (resp.status === 429) throw new UserError("Trop de demandes d'affilée. Patientez quelques secondes puis réessayez.");
+      if (resp.status >= 500) throw new UserError("Le service est momentanément surchargé. Réessayez dans une minute.");
+      throw new UserError("Erreur de l'API (" + resp.status + ") : " + (msg || "réponse inattendue"));
+    }
+    const block = data && Array.isArray(data.content) ? data.content.find((b) => b.type === "tool_use") : null;
+    if (!block || !block.input) throw new UserError("Réponse inattendue du modèle. Réessayez.");
+    return { input: block.input, truncated: data.stop_reason === "max_tokens" };
+  }
+
+  // ---------- Statistiques ----------
+  function loadStats() {
+    const s = store.get(K.stats);
+    return s && typeof s === "object" && s.rules ? s : { rules: {}, total: 0 };
+  }
+  async function recordStats(errors) {
+    const s = loadStats();
+    let added = 0;
+    for (const e of errors) {
+      const sig = e.regle + "|" + normString(e.fautif);
+      if (state.counted.has(sig)) continue;
+      state.counted.add(sig);
+      const r = s.rules[e.regle] || { n: 0, cat: e.categorie, ex: "" };
+      r.n += 1; r.cat = e.categorie; r.ex = e.fautif + " → " + e.correction; r.last = Date.now();
+      s.rules[e.regle] = r; s.total += 1; added++;
+    }
+    if (!added) return;
+    // On garde les 60 règles les plus fréquentes pour rester sous la limite de stockage.
+    const entries = Object.entries(s.rules).sort((a, b) => b[1].n - a[1].n).slice(0, 60);
+    s.rules = Object.fromEntries(entries);
+    store.set(K.stats, s);
+    await store.save();
+    renderStats();
+  }
+  function renderStats() {
+    const s = loadStats();
+    const entries = Object.entries(s.rules).sort((a, b) => b[1].n - a[1].n);
+    if (!entries.length) {
+      $("statsBody").innerHTML = `<p class="note">Rien encore. Chaque analyse alimente ce carnet : vous verrez ici les règles sur lesquelles vous butez le plus souvent.</p>`;
+      $("btnQuiz").disabled = true;
+      return;
+    }
+    $("btnQuiz").disabled = false;
+    $("statsBody").innerHTML = entries.slice(0, 8).map(([name, r]) =>
+      `<div class="stat-row"><span>${esc(name)}<span class="ex">ex. ${esc(r.ex)}</span></span><span class="n">${r.n}×</span></div>`
+    ).join("") + `<p class="note">${s.total} faute${s.total > 1 ? "s" : ""} analysée${s.total > 1 ? "s" : ""} au total.</p>`;
+  }
+
+  // ---------- Affichage ----------
+  function chip(cat) {
+    const c = CAT_COLORS[cat] || ["#eef0f3", "#3d4652"];
+    return `<span class="chip" style="background:${c[0]};color:${c[1]}">${esc(cat || "Autre")}</span>`;
+  }
+  function status(html, isError) {
+    const el = $("status");
+    el.innerHTML = html;
+    el.className = "status" + (isError ? " error" : "");
+  }
+  function hideStatus() { $("status").className = "status hidden"; }
+
+  let lastReport = null;
+  function renderResults() {
+    const box = $("results");
+    if (!lastReport) { box.innerHTML = ""; return; }
+    const training = $("trainingMode").checked;
+    const errs = state.errors;
+    let html = "";
+
+    if (!errs.length) {
+      html += `<div class="summary clean"><div class="big">Aucune faute détectée</div>${esc(lastReport.bilan)}</div>`;
+      box.innerHTML = html;
+      return;
+    }
+
+    const byCat = {};
+    errs.forEach((e) => { byCat[e.categorie] = (byCat[e.categorie] || 0) + 1; });
+    const nDone = errs.filter((e) => e.applied).length;
+    html += `<div class="summary"><div class="big">${errs.length} point${errs.length > 1 ? "s" : ""} à revoir</div>
+      ${esc(lastReport.bilan)}
+      <div class="cats">${Object.entries(byCat).map(([c, n]) => chip(c).replace("</span>", ` · ${n}</span>`)).join("")}</div></div>`;
+
+    if (lastReport.truncated) html += `<p class="note">Le mail est long : seule la première partie a été analysée.</p>`;
+
+    errs.forEach((e, i) => {
+      const revealed = !training || e.revealed || e.applied;
+      const seen = e.seenBefore > 0 ? `<span class="seen">déjà vue ${e.seenBefore}×</span>` : "";
+      html += `<div class="card${e.applied ? " done" : ""}">
+        <div class="card-head">${chip(e.categorie)}<span class="rule">${esc(e.regle)}</span>${seen}</div>
+        <div class="context">${contextHtml(e.fautif)}</div>`;
+      if (!revealed) {
+        html += `<div class="hint">💭 <b>Indice :</b> ${esc(e.indice)}</div>
+          <div class="card-actions"><button class="btn small" data-reveal="${i}">Voir la correction</button></div>`;
+      } else {
+        html += `<div class="fix"><s>${esc(e.fautif)}</s> → <b>${esc(e.correction)}</b></div>
+          <p class="expl">${esc(e.explication)}</p>
+          <div class="tip">💡 <b>Astuce :</b> ${esc(e.astuce)}</div>
+          <div class="card-actions">` +
+          (e.applied ? `<span class="done-label">✓ Corrigé dans le mail</span>`
+            : `<button class="btn small" data-apply="${i}">Corriger dans le mail</button>` +
+              (e.manual ? `<span class="manual-label">Passage introuvable automatiquement : à corriger à la main.</span>` : "")) +
+          `</div>`;
+      }
+      html += `</div>`;
+    });
+
+    const allSeen = !training || errs.every((e) => e.revealed || e.applied);
+    if (lastReport.point_a_retenir && allSeen) {
+      html += `<div class="remember"><h3>À retenir</h3>${esc(lastReport.point_a_retenir)}</div>`;
+    }
+    const remaining = errs.length - nDone;
+    html += `<div class="bulk">` +
+      (remaining > 0 ? `<button class="btn" id="btnApplyAll">Tout corriger (${remaining})</button>` : "") +
+      (state.original ? `<button class="btn" id="btnUndo" title="Rétablit le mail tel qu'il était avant la première correction">↶ Annuler mes corrections</button>` : "") +
+      `</div>`;
+    box.innerHTML = html;
+  }
+
+  // ---------- Actions ----------
+  async function analyze() {
+    if (state.busy) return;
+    if (!getKey()) { showSettings(true); return; }
+    state.busy = true;
+    $("btnAnalyze").disabled = true;
+    lastReport = null; state.errors = []; state.original = null;
+    renderResults();
+    status(`<span class="spinner"></span>Lecture du mail…`);
+    try {
+      let raw = await getBody(Office.CoercionType.Text);
+      raw = String(raw || "").replace(/\r\n?/g, "\n");
+      let text = stripQuoted(raw).trim();
+      if (!text) throw new UserError("Le mail est vide : rédigez votre message puis relancez l'analyse.");
+      let cut = false;
+      if (text.length > MAX_CHARS) { text = text.slice(0, MAX_CHARS); cut = true; }
+      state.text = text;
+
+      status(`<span class="spinner"></span>Analyse en cours… comptez 10 à 30 secondes.`);
+      const { input, truncated } = await callClaude(SYSTEM_ANALYSE, TOOL_ANALYSE,
+        "Voici le mail à analyser, entre les balises <mail> :\n<mail>\n" + text + "\n</mail>", 8000);
+
+      const stats = loadStats();
+      const countedHere = (regle) => [...state.counted].filter((s) => s.startsWith(regle + "|")).length;
+      state.errors = (Array.isArray(input.fautes) ? input.fautes : [])
+        .filter((e) => e && e.fautif && e.correction != null && normString(e.fautif) !== normString(e.correction))
+        .map((e) => ({
+          fautif: String(e.fautif), correction: String(e.correction),
+          categorie: CATEGORIES.includes(e.categorie) ? e.categorie : "Orthographe d'usage",
+          regle: String(e.regle || e.categorie || "Règle"), indice: e.indice || "", explication: e.explication || "",
+          astuce: e.astuce || "", applied: false, manual: false, revealed: false,
+          seenBefore: Math.max(0, (stats.rules[String(e.regle || "")] || { n: 0 }).n - countedHere(String(e.regle || "")))
+        }));
+      lastReport = { bilan: input.bilan || "", point_a_retenir: input.point_a_retenir || "", truncated: truncated || cut };
+      hideStatus();
+      renderResults();
+      await recordStats(state.errors);
+    } catch (e) {
+      const msg = e instanceof UserError ? e.message : "Une erreur est survenue : " + (e && e.message ? e.message : e);
+      status(esc(msg), true);
+    } finally {
+      state.busy = false;
+      $("btnAnalyze").disabled = false;
+    }
+  }
+
+  async function startQuiz() {
+    const s = loadStats();
+    const top = Object.entries(s.rules).sort((a, b) => b[1].n - a[1].n).slice(0, 3);
+    if (!top.length) return;
+    const q = $("quiz");
+    q.innerHTML = `<div class="status"><span class="spinner"></span>Préparation de vos exercices…</div>`;
+    $("btnQuiz").disabled = true;
+    try {
+      const list = top.map(([name, r]) => `- ${name} (exemple de faute réelle : ${r.ex})`).join("\n");
+      const { input } = await callClaude(SYSTEM_QUIZ, TOOL_QUIZ,
+        "Crée 5 exercices à trou qui ciblent ces règles, en commençant par la plus fréquente :\n" + list, 3000);
+      const items = (input.exercices || []).filter((x) => x && x.phrase && Array.isArray(x.choix) && x.choix.length > 1);
+      if (!items.length) throw new UserError("Aucun exercice reçu, réessayez.");
+      let score = 0, answered = 0;
+      q.innerHTML = items.map((x, i) => {
+        const phrase = esc(x.phrase).replace(/_{2,}/, `<span class="blank" id="blank${i}">?</span>`);
+        return `<div class="quiz-item"><div class="rule">${esc(x.regle)}</div><div class="phrase">${phrase}</div>
+          <div class="choices">${x.choix.map((c, j) => `<button class="btn small choice" data-q="${i}" data-c="${j}">${esc(c)}</button>`).join("")}</div>
+          <div class="quiz-expl hidden" id="qexpl${i}"></div></div>`;
+      }).join("") + `<div class="score" id="quizScore"></div>`;
+      q.onclick = (ev) => {
+        const b = ev.target.closest("button.choice");
+        if (!b) return;
+        const i = +b.dataset.q, j = +b.dataset.c, x = items[i];
+        const buttons = q.querySelectorAll(`button.choice[data-q="${i}"]`);
+        if ([...buttons].some((bb) => bb.disabled)) return;
+        const good = Number(x.bonne_reponse);
+        buttons.forEach((bb) => {
+          bb.disabled = true;
+          if (+bb.dataset.c === good) bb.classList.add("right");
+          else if (bb === b) bb.classList.add("wrong");
+        });
+        const blank = document.getElementById("blank" + i);
+        if (blank) blank.textContent = x.choix[good] != null ? x.choix[good] : "";
+        const ex = document.getElementById("qexpl" + i);
+        ex.innerHTML = (j === good ? "✅ " : "❌ ") + esc(x.explication);
+        ex.classList.remove("hidden");
+        answered++; if (j === good) score++;
+        if (answered === items.length) document.getElementById("quizScore").textContent = `Score : ${score} / ${items.length}`;
+      };
+    } catch (e) {
+      q.innerHTML = `<div class="status error">${esc(e instanceof UserError ? e.message : "Erreur : " + (e && e.message))}</div>`;
+    } finally {
+      $("btnQuiz").disabled = false;
+    }
+  }
+
+  // ---------- Réglages ----------
+  function showSettings(show) {
+    $("settings").classList.toggle("hidden", !show);
+    $("home").classList.toggle("hidden", show);
+    if (show) {
+      $("apiKey").value = getKey();
+      const m = getModel();
+      const known = [...$("model").options].some((o) => o.value === m);
+      $("model").value = known ? m : "__custom";
+      $("customModel").value = known ? "" : m;
+      $("customModel").classList.toggle("hidden", known);
+      $("btnCancelSettings").classList.toggle("hidden", !getKey());
+    }
+  }
+  async function saveSettings() {
+    const key = $("apiKey").value.trim();
+    let model = $("model").value;
+    if (model === "__custom") model = $("customModel").value.trim() || DEFAULT_MODEL;
+    if (key) store.set(K.key, key); else store.remove(K.key);
+    store.set(K.model, model);
+    await store.save();
+    showSettings(false);
+    if (!key) status("Sans clé API, l'analyse ne peut pas fonctionner.", true);
+    else hideStatus();
+  }
+
+  // ---------- Initialisation ----------
+  function wire() {
+    $("btnAnalyze").addEventListener("click", analyze);
+    $("btnSettings").addEventListener("click", () => showSettings($("settings").classList.contains("hidden")));
+    $("btnSaveSettings").addEventListener("click", saveSettings);
+    $("btnCancelSettings").addEventListener("click", () => showSettings(false));
+    $("model").addEventListener("change", () => $("customModel").classList.toggle("hidden", $("model").value !== "__custom"));
+    $("trainingMode").addEventListener("change", async () => {
+      store.set(K.training, $("trainingMode").checked); await store.save(); renderResults();
+    });
+    $("btnQuiz").addEventListener("click", startQuiz);
+    $("btnResetStats").addEventListener("click", async () => {
+      if (!$("btnResetStats").dataset.confirm) {
+        $("btnResetStats").dataset.confirm = "1";
+        $("btnResetStats").textContent = "Cliquez à nouveau pour confirmer";
+        return;
+      }
+      delete $("btnResetStats").dataset.confirm;
+      $("btnResetStats").textContent = "Réinitialiser";
+      store.remove(K.stats); await store.save(); state.counted.clear(); $("quiz").innerHTML = ""; renderStats();
+    });
+    $("results").addEventListener("click", async (ev) => {
+      const b = ev.target.closest("button");
+      if (!b) return;
+      try {
+        if (b.dataset.reveal != null) { state.errors[+b.dataset.reveal].revealed = true; renderResults(); }
+        else if (b.dataset.apply != null) { b.disabled = true; await applyCorrections([+b.dataset.apply]); }
+        else if (b.id === "btnApplyAll") { b.disabled = true; await applyCorrections(state.errors.map((_, i) => i)); }
+        else if (b.id === "btnUndo") { b.disabled = true; await undoCorrections(); }
+      } catch (e) {
+        status(esc("La modification du mail a échoué : " + (e && e.message ? e.message : e)), true);
+        renderResults();
+      }
+    });
+  }
+
+  function init(inOutlook) {
+    wire();
+    $("trainingMode").checked = !!store.get(K.training);
+    renderStats();
+    if (!inOutlook) {
+      status("Ouvrez ce volet depuis Outlook, dans un message en cours de rédaction.", true);
+      return;
+    }
+    $("btnAnalyze").disabled = false;
+    if (!getKey()) showSettings(true);
+  }
+
+  if (window.Office && Office.onReady) {
+    Office.onReady((info) => init(!!(info && info.host === Office.HostType.Outlook && Office.context.mailbox && Office.context.mailbox.item)));
+  } else {
+    document.addEventListener("DOMContentLoaded", () => init(false));
+  }
+})();
+</script>
+</body>
+</html>

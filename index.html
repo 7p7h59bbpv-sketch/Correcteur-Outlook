@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Correcteur pédagogique pour Outlook – installation</title>
+<link rel="icon" href="assets/icon-32.png">
+<style>
+  :root { --ink:#1f2328; --muted:#5b6470; --line:#e3e6ea; --soft:#f5f6f8; --accent:#0f6466; --accent-soft:#e6f1f1; --err:#b42318; --err-bg:#fdecea; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Segoe UI", system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif; color: var(--ink); background: var(--soft); line-height: 1.55; }
+  .wrap { max-width: 720px; margin: 0 auto; padding: 40px 22px 60px; }
+  .brand { display: flex; align-items: center; gap: 14px; margin-bottom: 8px; }
+  .brand img { width: 52px; height: 52px; }
+  h1 { font-size: 26px; margin: 0; }
+  .lead { color: var(--muted); font-size: 16px; margin: 6px 0 28px; }
+  .step { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 20px 22px; margin: 16px 0; }
+  .step h2 { font-size: 17px; margin: 0 0 8px; display: flex; gap: 10px; align-items: center; }
+  .num { display: inline-flex; width: 26px; height: 26px; border-radius: 50%; background: var(--accent); color: #fff; font-size: 14px; align-items: center; justify-content: center; flex: none; }
+  .step p { margin: 8px 0; }
+  .btn { display: inline-block; background: var(--accent); color: #fff; border: 0; border-radius: 9px; padding: 11px 18px; font: inherit; font-weight: 600; cursor: pointer; text-decoration: none; }
+  .btn:hover { filter: brightness(1.08); }
+  code { background: var(--soft); padding: 1px 6px; border-radius: 5px; font-size: 13.5px; }
+  .path { background: var(--accent-soft); border-radius: 8px; padding: 9px 12px; font-size: 14.5px; }
+  .warn { background: var(--err-bg); color: var(--err); border-radius: 10px; padding: 12px 14px; margin: 16px 0; }
+  .muted { color: var(--muted); font-size: 14px; }
+  a { color: var(--accent); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="brand"><img src="assets/icon-128.png" alt=""><h1>Correcteur pédagogique</h1></div>
+  <p class="lead">Un bouton dans Outlook qui relit vos mails, explique chaque faute et vous aide à ne plus la refaire.</p>
+
+  <div id="fileWarn" class="warn" hidden>Cette page doit être ouverte depuis son adresse en ligne (https://…github.io/…), pas depuis votre ordinateur. Suivez d'abord le guide LISEZMOI pour la mettre en ligne.</div>
+
+  <div class="step">
+    <h2><span class="num">1</span>Télécharger le fichier d'installation</h2>
+    <p>Ce fichier, <code>manifest.xml</code>, indique à Outlook où trouver le correcteur. Il est généré automatiquement pour l'adresse de cette page :</p>
+    <p class="path" id="baseUrl">…</p>
+    <p><button class="btn" id="dl">Télécharger manifest.xml</button></p>
+  </div>
+
+  <div class="step">
+    <h2><span class="num">2</span>L'ajouter à Outlook</h2>
+    <p>Ouvrez <a href="https://aka.ms/olksideload" target="_blank" rel="noopener">aka.ms/olksideload</a> en étant connecté à votre compte Outlook (Microsoft 365). Outlook sur le web s'ouvre, puis la fenêtre des compléments apparaît au bout de quelques secondes.</p>
+    <p class="path">Mes compléments → en bas, « Compléments personnalisés » → « Ajouter un complément personnalisé » → « Ajouter à partir du fichier… » → choisissez <code>manifest.xml</code> → Installer</p>
+    <p class="muted">L'installation vaut pour toute votre boîte : Outlook sur le web, le nouvel Outlook, Outlook classique sur Windows et Outlook sur Mac. Dans Outlook classique, le bouton peut mettre un moment à apparaître : redémarrez Outlook, et comptez au pire jusqu'à 24 heures. Si l'option « Ajouter un complément personnalisé » n'existe pas, c'est que l'administrateur de votre messagerie a bloqué les compléments personnels.</p>
+  </div>
+
+  <div class="step">
+    <h2><span class="num">3</span>Premier lancement</h2>
+    <p>Rédigez un nouveau message (ou une réponse) et cliquez sur <b>Corriger &amp; comprendre</b>. Dans Outlook classique, il se trouve dans le ruban de l'onglet Message. Dans le nouvel Outlook et sur le web, il est dans le menu <b>Applications</b> ou derrière les <b>…</b> de la barre d'outils, où vous pouvez l'épingler.</p>
+    <p>Au premier clic, le volet vous demande votre clé API Anthropic. Créez-la sur <a href="https://console.anthropic.com" target="_blank" rel="noopener">console.anthropic.com</a> (rubrique « API Keys », après avoir ajouté un peu de crédit dans « Billing »), puis collez-la dans le volet.</p>
+  </div>
+
+  <p class="muted">Le texte du mail analysé, sans l'historique de la conversation, est envoyé à l'API d'Anthropic pour l'analyse. Rien d'autre n'est transmis, et rien n'est stocké sur cette page.</p>
+</div>
+
+<script>
+(function () {
+  const base = (location.origin + location.pathname.replace(/[^/]*$/, "")).replace(/\/$/, "");
+  const origin = location.origin;
+  document.getElementById("baseUrl").textContent = base + "/";
+  if (location.protocol !== "https:") {
+    document.getElementById("fileWarn").hidden = false;
+  }
+
+  function manifest(base, origin) {
+    return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<OfficeApp xmlns="http://schemas.microsoft.com/office/appforoffice/1.1"
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  xmlns:bt="http://schemas.microsoft.com/office/officeappbasictypes/1.0"
+  xmlns:mailappor="http://schemas.microsoft.com/office/mailappversionoverrides/1.0" xsi:type="MailApp">
+  <Id>6a8592ab-d48a-4bff-acb3-ad6dd36a8f64</Id>
+  <Version>1.0.0.0</Version>
+  <ProviderName>Usage personnel</ProviderName>
+  <DefaultLocale>fr-FR</DefaultLocale>
+  <DisplayName DefaultValue="Correcteur pédagogique"/>
+  <Description DefaultValue="Relit vos mails, explique chaque faute d'orthographe ou de grammaire et vous aide à ne plus la refaire."/>
+  <IconUrl DefaultValue="${base}/assets/icon-64.png"/>
+  <HighResolutionIconUrl DefaultValue="${base}/assets/icon-128.png"/>
+  <SupportUrl DefaultValue="${base}/index.html"/>
+  <AppDomains>
+    <AppDomain>${origin}</AppDomain>
+  </AppDomains>
+  <Hosts>
+    <Host Name="Mailbox"/>
+  </Hosts>
+  <Requirements>
+    <Sets>
+      <Set Name="Mailbox" MinVersion="1.1"/>
+    </Sets>
+  </Requirements>
+  <FormSettings>
+    <Form xsi:type="ItemRead">
+      <DesktopSettings>
+        <SourceLocation DefaultValue="${base}/taskpane.html"/>
+        <RequestedHeight>250</RequestedHeight>
+      </DesktopSettings>
+    </Form>
+  </FormSettings>
+  <Permissions>ReadWriteItem</Permissions>
+  <Rule xsi:type="RuleCollection" Mode="Or">
+    <Rule xsi:type="ItemIs" ItemType="Message" FormType="Read"/>
+  </Rule>
+  <DisableEntityHighlighting>false</DisableEntityHighlighting>
+  <VersionOverrides xmlns="http://schemas.microsoft.com/office/mailappversionoverrides" xsi:type="VersionOverridesV1_0">
+    <Requirements>
+      <bt:Sets DefaultMinVersion="1.3">
+        <bt:Set Name="Mailbox"/>
+      </bt:Sets>
+    </Requirements>
+    <Hosts>
+      <Host xsi:type="MailHost">
+        <DesktopFormFactor>
+          <FunctionFile resid="Commands.Url"/>
+          <ExtensionPoint xsi:type="MessageComposeCommandSurface">
+            <OfficeTab id="TabDefault">
+              <Group id="cpComposeGroup">
+                <Label resid="GroupLabel"/>
+                <Control xsi:type="Button" id="cpComposeOpenPaneButton">
+                  <Label resid="TaskpaneButton.Label"/>
+                  <Supertip>
+                    <Title resid="TaskpaneButton.Label"/>
+                    <Description resid="TaskpaneButton.Tooltip"/>
+                  </Supertip>
+                  <Icon>
+                    <bt:Image size="16" resid="Icon.16x16"/>
+                    <bt:Image size="32" resid="Icon.32x32"/>
+                    <bt:Image size="80" resid="Icon.80x80"/>
+                  </Icon>
+                  <Action xsi:type="ShowTaskpane">
+                    <SourceLocation resid="Taskpane.Url"/>
+                  </Action>
+                </Control>
+              </Group>
+            </OfficeTab>
+          </ExtensionPoint>
+        </DesktopFormFactor>
+      </Host>
+    </Hosts>
+    <Resources>
+      <bt:Images>
+        <bt:Image id="Icon.16x16" DefaultValue="${base}/assets/icon-16.png"/>
+        <bt:Image id="Icon.32x32" DefaultValue="${base}/assets/icon-32.png"/>
+        <bt:Image id="Icon.80x80" DefaultValue="${base}/assets/icon-80.png"/>
+      </bt:Images>
+      <bt:Urls>
+        <bt:Url id="Commands.Url" DefaultValue="${base}/commands.html"/>
+        <bt:Url id="Taskpane.Url" DefaultValue="${base}/taskpane.html"/>
+      </bt:Urls>
+      <bt:ShortStrings>
+        <bt:String id="GroupLabel" DefaultValue="Orthographe"/>
+        <bt:String id="TaskpaneButton.Label" DefaultValue="Corriger &amp; comprendre"/>
+      </bt:ShortStrings>
+      <bt:LongStrings>
+        <bt:String id="TaskpaneButton.Tooltip" DefaultValue="Analyse votre mail, explique chaque faute et vous aide à ne plus la refaire."/>
+      </bt:LongStrings>
+    </Resources>
+  </VersionOverrides>
+</OfficeApp>
+`;
+  }
+
+  document.getElementById("dl").addEventListener("click", function () {
+    const blob = new Blob([manifest(base, origin)], { type: "application/xml" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "manifest.xml";
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+  });
+})();
+</script>
+</body>
+</html>
